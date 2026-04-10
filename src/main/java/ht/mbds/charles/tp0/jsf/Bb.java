@@ -2,72 +2,184 @@ package ht.mbds.charles.tp0.jsf;
 
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.FacesContext;
+import jakarta.faces.model.SelectItem;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+
 import java.io.Serializable;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Backing bean pour la page JSF index.xhtml.
+ * Portée view pour conserver l'état de la conversation qui dure pendant plusieurs requêtes HTTP.
+ * La portée view nécessite l'implémentation de Serializable (le backing bean peut être mis en mémoire secondaire).
+ */
 @Named
 @ViewScoped
 public class Bb implements Serializable {
 
-    private String question = "";
-    private String reponse = "";
-    private String conversation = "";
-    private String role = "";
-    private boolean premierMessage = true;
+    /**
+     * Rôle "système" que l'on attribuera plus tard à un LLM.
+     * Possible d'écrire un nouveau rôle dans la liste déroulante.
+     */
+    private String roleSysteme;
 
+    /**
+     * Quand le rôle est choisi par l'utilisateur dans la liste déroulante,
+     * il n'est plus possible de le modifier (voir code de la page JSF), sauf si on veut un nouveau chat.
+     */
+    private boolean roleSystemeChangeable = true;
+
+    /**
+     * Liste de tous les rôles de l'API prédéfinis.
+     */
+    private List<SelectItem> listeRolesSysteme;
+
+    /**
+     * Dernière question posée par l'utilisateur.
+     */
+    private String question;
+    /**
+     * Dernière réponse de l'API.
+     */
+    private String reponse = "";
+    /**
+     * La conversation depuis le début.
+     */
+    private StringBuilder conversation = new StringBuilder();
+
+    /**
+     * Service pour modifier la question et générer la réponse.
+     */
     @Inject
     private Modificateur modificateur;
 
-    public List<String> getRoles() {
-        return Arrays.asList("Assistant", "Traducteur Anglais-Français", "Guide touristique");
+    /**
+     * Contexte JSF. Utilisé pour qu'un message d'erreur s'affiche dans le formulaire.
+     */
+    @Inject
+    private FacesContext facesContext;
+
+    /**
+     * Obligatoire pour un bean CDI (classe gérée par CDI), s'il y a un autre constructeur.
+     */
+    public Bb() {
     }
 
-    public String envoyerQuestion() {
-        FacesContext ctx = FacesContext.getCurrentInstance();
-        boolean erreur = false;
+    public String getRoleSysteme() {
+        return roleSysteme;
+    }
 
-        if (role == null || role.trim().isEmpty()) {
-            ctx.addMessage("mainForm:role", new FacesMessage(FacesMessage.SEVERITY_ERROR,
-                    "Veuillez sélectionner un rôle.", null));
-            erreur = true;
-        }
-        if (question == null || question.trim().isEmpty()) {
-            ctx.addMessage("mainForm:question", new FacesMessage(FacesMessage.SEVERITY_ERROR,
-                    "Veuillez saisir une question.", null));
-            erreur = true;
-        }
-        if (erreur) {
+    public void setRoleSysteme(String roleSysteme) {
+        this.roleSysteme = roleSysteme;
+    }
+
+    public boolean isRoleSystemeChangeable() {
+        return roleSystemeChangeable;
+    }
+
+    public String getQuestion() {
+        return question;
+    }
+
+    public void setQuestion(String question) {
+        this.question = question;
+    }
+
+    public String getReponse() {
+        return reponse;
+    }
+
+    /**
+     * setter indispensable pour le textarea.
+     *
+     * @param reponse la réponse à la question.
+     */
+    public void setReponse(String reponse) {
+        this.reponse = reponse;
+    }
+
+    public String getConversation() {
+        return conversation.toString();
+    }
+
+    public void setConversation(String conversation) {
+        this.conversation = new StringBuilder(conversation);
+    }
+
+    /**
+     * Envoie la question au serveur.
+     *
+     * @return null pour rester sur la même page.
+     */
+    public String envoyer() {
+        if (question == null || question.isBlank()) {
+            FacesMessage message = new FacesMessage(FacesMessage.SEVERITY_ERROR,
+                    "Texte question vide", "Il manque le texte de la question");
+            facesContext.addMessage(null, message);
             return null;
         }
 
-        reponse = modificateur.modifier(question, role, premierMessage);
-        premierMessage = false;
-        conversation += "* User:\n" + question + "\n* Serveur:\n" + reponse + "\n\n";
+        // Traite la question pour construire la réponse.
+        String roleSystemePourModification = null;
+        if (this.conversation.isEmpty()) { // Si la conversation n'a pas encore commencé
+            roleSystemePourModification = this.roleSysteme; // Pour Modificateur.modifier()
+            // Invalide la liste pour changer le rôle système
+            this.roleSystemeChangeable = false;
+        }
+        this.reponse = this.modificateur.modifier(this.question, roleSystemePourModification);
+
+        // La conversation contient l'historique des questions-réponses depuis le début.
+        afficherConversation();
         return null;
     }
 
-    public void effacerQuestionReponse() {
-        question = "";
-        reponse = "";
-    }
-
+    /**
+     * Pour un nouveau chat.
+     * Termine la portée view en retournant "index" (la page index.xhtml sera affichée après le traitement
+     * effectué pour construire la réponse) et pas null. null aurait indiqué de rester dans la même page (index.xhtml)
+     * sans changer de vue.
+     * @return "index"
+     */
     public String nouveauChat() {
-        return "index.xhtml";
+        return "index";
     }
 
-    public String getQuestion() { return question; }
-    public void setQuestion(String question) { this.question = question; }
+    /**
+     * Pour afficher la conversation dans le textArea de la page JSF.
+     */
+    private void afficherConversation() {
+        this.conversation.append("== User:\n").append(question).append("\n== Serveur:\n").append(reponse).append("\n");
+    }
 
-    public String getReponse() { return reponse; }
-    public void setReponse(String reponse) { this.reponse = reponse; }
+    public List<SelectItem> getRolesSysteme() {
+        if (this.listeRolesSysteme == null) {
+            this.listeRolesSysteme = new ArrayList<>();
 
-    public String getConversation() { return conversation; }
-    public void setConversation(String conversation) { this.conversation = conversation; }
+            String role = """
+                    You are a helpful assistant. You help the user to find the information they need.
+                    If the user type a question, you answer it.
+                    """;
+            this.listeRolesSysteme.add(new SelectItem(role, "Assistant"));
 
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
+            role = """
+                    You are an interpreter. You translate from English to French and from French to English.
+                    If the user type a French text, you translate it into English.
+                    If the user type an English text, you translate it into French.
+                    If the text contains only one to three words, give some examples of usage of these words in English.
+                    """;
+            this.listeRolesSysteme.add(new SelectItem(role, "Traducteur Anglais-Français"));
+
+            role = """
+                    Your are a travel guide. If the user type the name of a country or of a town,
+                    you tell them what are the main places to visit in the country or the town
+                    are you tell them the average price of a meal.
+                    """;
+            this.listeRolesSysteme.add(new SelectItem(role, "Guide touristique"));
+        }
+
+        return this.listeRolesSysteme;
+    }
 }
