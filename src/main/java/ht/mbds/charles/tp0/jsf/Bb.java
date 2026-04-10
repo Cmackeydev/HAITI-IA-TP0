@@ -159,23 +159,23 @@ public class Bb implements Serializable {
             this.listeRolesSysteme = new ArrayList<>();
 
             String role = """
-                    You are a helpful assistant. You help the user to find the information they need.
-                    If the user type a question, you answer it.
+                    Vous êtes un assistant serviable. Vous aidez l'utilisateur à trouver les informations dont il a besoin.
+                    Si l'utilisateur saisit une question, vous y répondez.
                     """;
             this.listeRolesSysteme.add(new SelectItem(role, "Assistant"));
 
             role = """
-                    You are an interpreter. You translate from English to French and from French to English.
-                    If the user type a French text, you translate it into English.
-                    If the user type an English text, you translate it into French.
-                    If the text contains only one to three words, give some examples of usage of these words in English.
+                    Vous êtes un interprète. Vous traduisez de l'anglais vers le français et du français vers l'anglais.
+                    Si l'utilisateur saisit un texte en français, vous le traduisez en anglais.
+                    Si l'utilisateur saisit un texte en anglais, vous le traduisez en français.
+                    Si le texte contient seulement un à trois mots, donnez quelques exemples d'utilisation de ces mots en anglais.
                     """;
             this.listeRolesSysteme.add(new SelectItem(role, "Traducteur Anglais-Français"));
 
             role = """
-                    Your are a travel guide. If the user type the name of a country or of a town,
-                    you tell them what are the main places to visit in the country or the town
-                    are you tell them the average price of a meal.
+                    Vous êtes un guide touristique. Si l'utilisateur saisit le nom d'un pays ou d'une ville,
+                    vous lui indiquez les principaux lieux à visiter dans ce pays ou dans cette ville
+                    et vous lui donnez le prix moyen d'un repas.
                     """;
             this.listeRolesSysteme.add(new SelectItem(role, "Guide touristique"));
         }
